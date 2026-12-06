@@ -1,0 +1,35 @@
+# In prometheus.local.yml, replace 192.0.2.21 (gpu-node) and 192.0.2.23
+# (store-node) with the switched-LAN addresses. Verify each target at /targets.
+global:
+  scrape_interval: 1s
+  scrape_timeout: 900ms
+
+scrape_configs:
+  - job_name: mooncake-metrics
+    static_configs:
+      - targets:
+          - "192.0.2.23:9101"
+          - "192.0.2.23:9102"
+          - "192.0.2.23:9103"
+          - "192.0.2.23:9104"
+        labels:
+          node: mooncake
+
+  - job_name: gpunode-metrics
+    static_configs:
+      - targets:
+          - "192.0.2.21:9101"
+          - "192.0.2.21:9102"
+          - "192.0.2.21:9103"
+          - "192.0.2.21:9104"
+          - "192.0.2.21:9105"
+        labels:
+          node: gpunode
+
+  - job_name: sglang
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - "192.0.2.21:30000"
+        labels:
+          node: gpunode

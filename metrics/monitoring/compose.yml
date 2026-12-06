@@ -1,0 +1,54 @@
+name: mooncake-monitoring
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.13.6-distroless
+    user: "65534:65534"
+    restart: "no"
+    ports:
+      - "${PROMETHEUS_WEB_ADDRESS:?Set PROMETHEUS_WEB_ADDRESS in config/monitoring.local.env}:9090"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.listen-address=0.0.0.0:9090
+    volumes:
+      - type: bind
+        source: ../../config/prometheus.local.yml
+        target: /etc/prometheus/prometheus.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETHEUS_DATA_DIR:?Set PROMETHEUS_DATA_DIR in config/monitoring.local.env}
+        target: /prometheus
+        bind:
+          create_host_path: false
+
+  grafana:
+    image: grafana/grafana:13.2.3
+    user: "472:472"
+    restart: "no"
+    ports:
+      - "${GRAFANA_WEB_ADDRESS:-127.0.0.1:3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in config/monitoring.local.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - type: bind
+        source: ${GRAFANA_DATA_DIR:?Set GRAFANA_DATA_DIR in config/monitoring.local.env}
+        target: /var/lib/grafana
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../config/grafana/provisioning
+        target: /etc/grafana/provisioning
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../config/grafana/dashboards
+        target: /etc/grafana/dashboards
+        read_only: true
+        bind:
+          create_host_path: false

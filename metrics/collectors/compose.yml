@@ -1,0 +1,59 @@
+name: mooncake-collectors
+
+x-collector: &collector
+  build: .
+  image: mooncake-benchmark-collector:1
+  init: true
+  read_only: true
+
+services:
+  cpu-collector:
+    <<: *collector
+    command: ["cpu", "--port", "9101"]
+    ports: ["9101:9101"]
+    volumes:
+      - /proc/stat:/host/stat:ro
+
+  dram-collector:
+    <<: *collector
+    command: ["dram", "--port", "9102"]
+    ports: ["9102:9102"]
+    volumes:
+      - /proc/meminfo:/host/meminfo:ro
+
+  network-collector:
+    <<: *collector
+    command: ["network", "--port", "9103"]
+    ports: ["9103:9103"]
+    environment:
+      NETWORK_INTERFACE: "${NETWORK_INTERFACE:-}"
+    volumes:
+      - /sys:/host/sys:ro
+
+  disk-collector:
+    <<: *collector
+    command: ["disk", "--port", "9104"]
+    ports: ["9104:9104"]
+    volumes:
+      - /sys:/host/sys:ro
+      - type: bind
+        source: "${BENCHMARK_DISK_MOUNT:-/mnt/nvme1}"
+        target: /host/nvme
+        read_only: true
+        bind:
+          create_host_path: false
+
+  gpu-collector:
+    <<: *collector
+    profiles: ["gpu"]
+    command: ["gpu", "--port", "9105"]
+    ports: ["9105:9105"]
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
