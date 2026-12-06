@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 RUNTIME_DIR = (Path(__file__).resolve().parents[1] / ".run" / "sglang").resolve()
-SGLANG = b"/root/venv-sglang/bin/sglang"
+SGLANG = os.fsencode(Path.home() / "venv-sglang/bin/sglang")
 
 
 def server_log(pid):

@@ -7,7 +7,7 @@
 On `gpu-node`, check for an existing Mooncake package in the verified SGLang environment. If no variant is installed, use the CUDA 13 wheel for the current GPU setup. Keep one Mooncake wheel variant per environment. For the initial test, use release `0.3.14` on both hosts. If `gpu-node` already uses another release successfully, match that release when installing the non-CUDA variant on `store-node`.
 
 ```bash
-source /root/venv-sglang/bin/activate
+source "$HOME/venv-sglang/bin/activate"
 uv pip list | grep '^mooncake-transfer-engine'
 # If no Mooncake variant is installed:
 uv pip install 'mooncake-transfer-engine-cuda13==0.3.14'
@@ -56,7 +56,6 @@ The launches below select this range for the classic Transfer Engine. Check actu
 On `store-node`, run the [master launcher](../scripts/start-mooncake-master.sh) and [Store client launcher](../scripts/start-mooncake-store-client.sh) from the repo root. Logs and PID files go in `.run/mooncake`.
 
 ```bash
-cd ~/git/mooncake-test
 mkdir -p .run/mooncake
 nohup bash scripts/start-mooncake-master.sh > .run/mooncake/start-mooncake-master.log 2>&1 &
 echo "$!" > .run/mooncake/mooncake-master.pid

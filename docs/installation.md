@@ -11,14 +11,52 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ## Create the Python environment and install SGLang
 
+On `gpu-node`, use the same Linux account for installation, launch, and shutdown. All four launchers and the shutdown helper use the virtual environment under that account's home directory.
+
 ```bash
-uv venv --python 3.12 venv-sglang
-source venv-sglang/bin/activate
+uv venv --python 3.12 "$HOME/venv-sglang"
+source "$HOME/venv-sglang/bin/activate"
 
 uv pip install --prerelease=allow \
   --index-strategy unsafe-best-match \
   --extra-index-url https://docs.sglang.ai/whl/cu130/ \
   --upgrade sglang
+```
+
+## Prepare the model on the GPU node
+
+The launchers and the LooGLE tokenizer load the Hugging Face checkpoint for `openai/gpt-oss-20b` from the same directory. The lab default is `/mnt/nvme1/models/hf-models/openai/gpt-oss-20b`. Use a mounted filesystem with room for the weights and write access for your lab account. To use another location, export `SGLANG_MODEL_DIR` with an absolute path in each shell used for setup, launching, or workload preparation. [Model files](https://huggingface.co/openai/gpt-oss-20b/tree/main)
+
+With the SGLang environment active, download the checkpoint once. If you already have a complete local copy, set `SGLANG_MODEL_DIR` to that directory and run the checks below.
+
+```bash
+export SGLANG_MODEL_DIR="${SGLANG_MODEL_DIR:-/mnt/nvme1/models/hf-models/openai/gpt-oss-20b}"
+python - <<'PY'
+import os
+from huggingface_hub import snapshot_download
+
+snapshot_download("openai/gpt-oss-20b", local_dir=os.environ["SGLANG_MODEL_DIR"],
+                  ignore_patterns=["metal/*", "original/*"])
+PY
+```
+
+Check that the tokenizer loads locally and every weight shard named in the index is present before starting SGLang.
+
+```bash
+python - <<'PY'
+import json
+import os
+from pathlib import Path
+from transformers import AutoTokenizer
+
+model = Path(os.environ["SGLANG_MODEL_DIR"])
+index = json.loads((model / "model.safetensors.index.json").read_text())
+missing = [name for name in set(index["weight_map"].values()) if not (model / name).is_file()]
+if missing:
+    raise SystemExit(f"Missing weight shards: {', '.join(sorted(missing))}")
+AutoTokenizer.from_pretrained(model, local_files_only=True)
+print(f"Verified tokenizer and weight shard files in {model}")
+PY
 ```
 
 ## Check PyTorch CUDA and GPU visibility

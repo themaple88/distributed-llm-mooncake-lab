@@ -1,5 +1,5 @@
 #!/bin/bash
-source /root/venv-sglang/bin/activate || exit 1
+source "$HOME/venv-sglang/bin/activate" || exit 1
 
 sglang version
 
@@ -9,7 +9,7 @@ export MC_TCP_BIND_ADDRESS=10.0.2.11
 CUDA_HOME=/usr/local/cuda-13.3 \
 PATH="/usr/local/cuda-13.3/bin:$PATH" \
 CUDA_VISIBLE_DEVICES=0,1,2,3 \
-exec sglang serve /mnt/nvme1/models/hf-models/openai/gpt-oss-20b \
+exec sglang serve "${SGLANG_MODEL_DIR:-/mnt/nvme1/models/hf-models/openai/gpt-oss-20b}" \
   --served-model-name gpt-oss-20b \
   --host 0.0.0.0 \
   --port 30000 \

@@ -1,10 +1,10 @@
 # MLPerf Endpoints Setup and Benchmark
 
-This guide records the MLCommons Endpoints workflow used to benchmark the locally served `gpt-oss-20b` model on `gpu-node`. Start from the `mooncake-test` repo root and keep the same shell for the steps below. The commands assume `uv`, `curl`, `git`, and `wget` are available on the host.
+This guide records the MLCommons Endpoints workflow used to benchmark the locally served `gpt-oss-20b` model on `gpu-node`. Start from the root of your lab checkout and keep the same shell for the steps below. The commands assume `uv`, `curl`, `git`, and `wget` are available on the host.
 
 ## 1. Start SGLang and check the endpoint
 
-Start one SGLang configuration from the repo root on `gpu-node`. Choose GPU-only cache (L1), GPU and host-memory HiCache (L1/L2), or HiCache with an additional local file-backed tier (L1/L2/L3).
+For the recorded three-way comparison, follow the launcher and phase sequence in [section 7](#7-run-a-loogle-mooncake-readback-test). For a standalone endpoint test, choose one configuration below or use the [remote Mooncake launcher](../sglang/sglang_launch.md#l1l2-with-remote-mooncake-storage-l35).
 
 ```bash
 mkdir -p .run/sglang
@@ -47,10 +47,11 @@ curl -fsS http://127.0.0.1:30000/v1/models
 
 ## 2. Install and validate MLCommons Endpoints
 
-From the `mooncake-test` repo root, create the Git-ignored workspace at `benchmarks/mlperfep/`. Check free space on the filesystem that holds this checkout before downloading the dataset.
+From the root of your lab checkout, create the Git-ignored workspace at `benchmarks/mlperfep/`. Check free space on the filesystem that holds this checkout before downloading the dataset.
 
 ```bash
-MLPERF_DIR="$(pwd -P)/benchmarks/mlperfep"
+LAB_ROOT="$(git rev-parse --show-toplevel)"
+export MLPERF_DIR="${MLPERF_DIR:-$LAB_ROOT/benchmarks/mlperfep}"
 mkdir -p "$MLPERF_DIR"
 df -h "$MLPERF_DIR"
 ```
@@ -142,7 +143,7 @@ TPS (server): 520.01
 Results: 34/34 successful
 ```
 
-With the result directory set as above, the report goes here relative to the `mooncake-test` repo root:
+With the result directory set as above, the report goes here relative to the root of your lab checkout:
 
 ```text
 benchmarks/mlperfep/endpoints/results/gptoss_20b_benchmark_mlperf/
@@ -174,7 +175,7 @@ An increase in `mode="storage_hit"` confirms that the replay reused KV tokens fr
 
 ## 7. Run a LooGLE Mooncake readback test
 
-Use the MLCommons Endpoints harness with a custom workload from LooGLE's `longdep_qa` split. This is a cache experiment. Use the same JSONL for priming and replay so SGLang sees the same token prefixes. Complete [the Endpoints install](#2-install-and-validate-mlcommons-endpoints), [start the Mooncake services and L3.5 SGLang](../docs/mooncake-setup.md), and bring up [both collectors and monitoring](../metrics/README.md). Check that the network collectors select the direct-link interfaces and that all targets are up in Grafana.
+Use the MLCommons Endpoints harness with a custom workload from LooGLE's `longdep_qa` split. This is a cache experiment. Use the same JSONL for priming and replay so SGLang sees the same token prefixes. Complete [the Endpoints install](#2-install-and-validate-mlcommons-endpoints) in the same shell and start [the collectors and monitoring](../metrics/README.md). Check that the network collectors select the direct-link interfaces. Start SGLang for each configuration as described below, then confirm the targets are up before warmup.
 
 ### Prepare the workload on gpu-node
 
@@ -183,9 +184,10 @@ From the Endpoints checkout, download the dataset and write one prompt per docum
 ```bash
 cd "$MLPERF_DIR/endpoints"
 export HF_HOME="$MLPERF_DIR/huggingface"
-LOOGLE_JSONL="${LOOGLE_JSONL:-$MLPERF_DIR/loogle-longdep-qa.jsonl}"
+export LOOGLE_JSONL="${LOOGLE_JSONL:-$MLPERF_DIR/loogle-longdep-qa.jsonl}"
 uv run --locked python - "$LOOGLE_JSONL" <<'PY'
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -194,7 +196,8 @@ from transformers import AutoTokenizer
 
 count = 50
 tokenizer = AutoTokenizer.from_pretrained(
-    "/mnt/nvme1/models/hf-models/openai/gpt-oss-20b"
+    os.environ.get("SGLANG_MODEL_DIR", "/mnt/nvme1/models/hf-models/openai/gpt-oss-20b"),
+    local_files_only=True,
 )
 dataset = load_dataset("bigai-nlco/LooGLE", "longdep_qa", split="test")
 prompts = []
@@ -217,34 +220,49 @@ PY
 wc -l "$LOOGLE_JSONL"
 ```
 
-### Prime Mooncake, then replay from cold local caches
+### Run one warmup and one replay per configuration
 
-Keep the benchmark client on `gpu-node` and point it at loopback. This keeps the benchmark's HTTP requests and responses off the direct link. Use a fresh Mooncake pool for a cold-write baseline. Record the UTC timestamps printed around each phase for the Grafana time picker.
+Run all six phases from `gpu-node` using the same JSONL and the loopback endpoint. Each row below is a separate SGLang launch. Finish its warmup and replay before stopping SGLang and moving to the next row. The run label names the output directory. The launcher selects the cache backend.
+
+| Configuration | Launcher on gpu-node | `RUN_LABEL` for this pair |
+| --- | --- | --- |
+| L1/L2 only | [start_sglang_gpt-oss-20b-L1L2.sh](../scripts/start_sglang_gpt-oss-20b-L1L2.sh) | `l1l2` |
+| L1/L2 + local SSD | [start_sglang_gpt-oss-20b-L1L2L3.sh](../scripts/start_sglang_gpt-oss-20b-L1L2L3.sh) | `l1l2-ssd` |
+| L1/L2 + remote Mooncake | [start_sglang_gpt-oss-20b-L1L2L3.5-Mooncake.sh](../scripts/start_sglang_gpt-oss-20b-L1L2L3.5-Mooncake.sh) | `l1l2-mooncake` |
+
+Return from the Endpoints checkout to the lab repository using the path saved in section 2.
+
+```bash
+cd "$LAB_ROOT"
+```
+
+Before each warmup, [stop any previous SGLang instance](../sglang/sglang_launch.md#stop-sglang) and use the [launch instructions](../sglang/sglang_launch.md) for that row. For the SSD row, create a fresh cache on the mounted NVMe before launch, for example with `SGLANG_HICACHE_FILE_BACKEND_STORAGE_DIR=$(mktemp -d /mnt/nvme1/sglangL3.XXXXXX)` followed by `export SGLANG_HICACHE_FILE_BACKEND_STORAGE_DIR`. For the Mooncake row, [start the master and provider](../docs/mooncake-setup.md) on `store-node` and confirm that the pool is registered and empty. Wait for `curl -fsS http://127.0.0.1:30000/health` to succeed before running the client.
 
 The [shared workload config](loogle-workload.conf) uses 50 requests at concurrency 1 for every phase. This keeps request count and concurrency fixed while duration can vary. For a roughly five-minute issuing window instead, select the commented Poisson settings before the first run and use them for every phase. Poisson arrivals vary, the issuing cap can leave some prompts unissued, and in-flight requests can finish after the cap. Confirm the prime report shows that all intended prompts succeeded before using it as the replay baseline. [Endpoints CLI reference](https://github.com/mlcommons/endpoints/blob/main/docs/CLI_QUICK_REFERENCE.md)
 
-From the repository root on `gpu-node`, prime the pool. `MLPERF_DIR` is the parent of the `endpoints` checkout and the directory where the runner saves reports. It defaults to `benchmarks/mlperfep` under this repo. `LOOGLE_JSONL` defaults to `loogle-longdep-qa.jsonl` in that workspace and can point to a separate dataset location.
+From the repository root on `gpu-node`, set `RUN_LABEL` to the value for the active launcher and start its warmup. `MLPERF_DIR` is the parent of the `endpoints` checkout and the directory where the runner saves reports. It defaults to `benchmarks/mlperfep` under this repo. `LOOGLE_JSONL` defaults to `loogle-longdep-qa.jsonl` in that workspace and can point to a separate dataset location.
 
 ```bash
 # Optional overrides if the Endpoints checkout or dataset is on a separate mount
 # export MLPERF_DIR=/mnt/nvme1/benchmarks/mlperfep
 # export LOOGLE_JSONL=/mnt/nvme1/benchmarks/mlperfep/loogle-longdep-qa.jsonl
-bash benchmarks/run-loogle-benchmark.sh l1l2l35-warmup
+RUN_LABEL=l1l2  # Use l1l2-ssd for the second pair and l1l2-mooncake for the third.
+bash benchmarks/run-loogle-benchmark.sh "${RUN_LABEL}-warmup"
 ```
 
-Confirm that the prime requests succeeded and the Mooncake master's log shows stored keys or increased memory use. Then [restart only SGLang with the same L3.5 launcher](../sglang/sglang_launch.md#l1l2-with-remote-mooncake-storage-l35) or wait for outstanding writes and flush the local cache on `gpu-node`:
+Confirm that the warmup report shows all 50 requests succeeded. Let pending backing-tier writes finish. For Mooncake, check for stored keys or increased memory use in the master log. Between measurement windows, flush SGLang's local cache on `gpu-node` while it is idle.
 
 ```bash
 curl -fsS -X POST http://127.0.0.1:30000/flush_cache
 ```
 
-Keep the Mooncake master and Store client running so they retain the primed KV data. Once SGLang is ready, run the same benchmark command with a replay label.
+Confirm the flush succeeded and SGLang is ready. Keep the SSD cache directory intact for the SSD pair and the master and provider running for the Mooncake pair. Replay the identical prompts on the same launcher.
 
 ```bash
-bash benchmarks/run-loogle-benchmark.sh l1l2l35-replay
+bash benchmarks/run-loogle-benchmark.sh "${RUN_LABEL}-replay"
 ```
 
-Repeat the same command for L1 and L1/L2 with distinct labels. The label only affects the output directory. Each run prints its directory and saves the Endpoints report, UTC start and end timestamps, and SGLang counter snapshots. To check TP0 storage hits, set `LOOGLE_RUN` to the replay directory printed by the script:
+Check the replay report for 50 successful requests, then repeat the warmup, flush, and replay with the next launcher and its label. Each run prints its directory and saves the Endpoints report, UTC start and end timestamps, and SGLang counter snapshots. To check TP0 storage hits, set `LOOGLE_RUN` to the replay directory printed by the script:
 
 ```bash
 grep -H '^sglang:prefill_effective_tokens_total{' "$LOOGLE_RUN/"*.prom |
@@ -262,7 +280,7 @@ In **Mooncake Benchmark**, set **Node** to **All**, open the **Network** row, an
 | Phase | Direction to compare |
 | --- | --- |
 | Prime into an empty pool | `gpunode` **Transmit throughput** lines up with `mooncake` **Receive throughput**. |
-| Replay after restarting SGLang | `mooncake` **Transmit throughput** lines up with `gpunode` **Receive throughput**. |
+| Replay after the local cache flush | `mooncake` **Transmit throughput** lines up with `gpunode` **Receive throughput**. |
 
 Save a screenshot or share link for each window, along with the TP0 `storage_hit` delta. The increase in storage-hit tokens identifies KV reuse. The paired TX/RX series show the direction of traffic on the link. The interface counters include all traffic, so use the two signals together. Replay can show bursts around individual requests because arrivals are spaced out and a prefix may be served by L1 or L2 again once loaded. If there is traffic but no storage-hit increase, check whether the prime committed data, the pool retained it, and SGLang replayed the same prompts after the restart.
 

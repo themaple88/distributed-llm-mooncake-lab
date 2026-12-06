@@ -32,7 +32,7 @@ echo "$!" > .run/sglang/sglang.pid
 
 ## L1/L2/L3 with HiCache
 
-Create the directory for the local file-backed L3 cache before starting SGLang.
+Create the directory for the local file-backed L3 cache on the mounted NVMe before starting SGLang. The example uses the default directory. For a cold warmup with an existing cache, export `SGLANG_HICACHE_FILE_BACKEND_STORAGE_DIR` pointing to a fresh, empty directory on the same mount and use that directory for the verification below.
 
 ```bash
 mkdir -p /mnt/nvme1/sglangL3
@@ -53,7 +53,7 @@ echo "$!" > .run/sglang/sglang.pid
 Run this in a second terminal while sending requests or running the benchmark. The NVMe directory should grow as SGLang writes KV pages.
 
 ```bash
-watch -n 2 'du -sh /mnt/nvme1/sglangL3'
+watch -n 2 du -sh -- "${SGLANG_HICACHE_FILE_BACKEND_STORAGE_DIR:-/mnt/nvme1/sglangL3}"
 ```
 
 If the startup log shows that SGLang created its cache directory at `/tmp/hicache`, check that the updated launch script exports the NVMe path and restart SGLang. Existing files in `/tmp/hicache` can stay in place when switching to the NVMe directory.
