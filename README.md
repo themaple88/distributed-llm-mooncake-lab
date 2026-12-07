@@ -15,11 +15,11 @@ The core experiment asks whether SGLang can fetch a returning workload’s promp
 | L3 | Local NVMe on `gpu-node` | File-backed HiCache extension |
 | L3.5 | Mooncake Store DRAM on `store-node` | Remote HiCache extension over direct 10 Gb Ethernet |
 
-SGLang runs on `gpu-node` across four NVIDIA GPUs. In this lab, the remote backend is defined as L3.5. It is configured as an alternative to local L3, so the comparison has three configurations. [Hardware and network details](docs/hardware-setup.md)
+SGLang runs on `gpu-node` across four NVIDIA GPUs. In this lab, the remote backend is defined as L3.5. It is configured as an alternative to local L3, so the comparison has three configurations. [Lab hardware, software versions, and network details](docs/hardware-setup.md)
 
 ## Setting up the lab
 
-1. Clone this repository on both Ubuntu hosts. On each host, run `chmod +x scripts/*.sh scripts/*.py` from the repository root. Identify your direct-link and switched-LAN addresses before using the example IPs in the launchers and monitoring configuration. [Address and route checks](docs/hardware-setup.md)
+1. Clone this repository on both Ubuntu hosts. On each host, run `chmod +x scripts/*.sh scripts/*.py` from the repository root. Identify your direct-link and switched-LAN addresses before using the example IPs in the launchers and monitoring configuration. [Address and route checks](docs/hardware-setup.md#address-and-route-checks)
 2. Install SGLang and verify CUDA on `gpu-node`. [Installation guide](docs/installation.md)
 3. Configure the direct link and start the Mooncake master and DRAM provider on `store-node`. Configure SGLang on `gpu-node` to use Mooncake and verify a remote hit. [Mooncake setup](docs/mooncake-setup.md)
 4. Deploy the collectors on both hosts and run Prometheus and Grafana on `store-node`. [Monitoring setup](metrics/README.md)

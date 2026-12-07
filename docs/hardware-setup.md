@@ -1,4 +1,6 @@
-# Hardware setup
+# Lab hardware and software
+
+## Hardware and network
 
 The hostnames and IPv4 addresses below are examples. On each Ubuntu host, run `ip -br -4 addr show` and record the interface and IPv4 address for each link. Use the address without its CIDR suffix (such as `/24`) in the launchers and URLs.
 
@@ -13,8 +15,31 @@ The hostnames and IPv4 addresses below are examples. On each Ubuntu host, run `i
 | GPUs | 4 × NVIDIA RTX 5060 Ti 16 GB, PCIe 5.0 ×4 each | 4 × Intel Arc Pro B70 32 GB, PCIe 4.0 ×16 each, unused for this project |
 | NVMe SSD | Intel P4610 | Intel P4610 |
 | NVMe mount point | `/mnt/nvme1` | `/mnt/nvme1` |
-| Direct 10 Gb Ethernet | `enp130s0` (`10.0.2.11`) | `eno2np1` (`10.0.2.12`) |
-| Switched 1 Gb LAN | `192.0.2.21` | `192.0.2.23` |
+
+### Network topology
+
+| Link | GPU node example IP | Store node example IP | Traffic |
+| --- | --- | --- | --- |
+| 10 Gb/s Ethernet, direct node-to-node cable | `10.0.2.11` | `10.0.2.12` | Mooncake KV-cache writes from the GPU node to the store node during warmup, and reads back to the GPU node during replay. |
+| 1 Gb/s Ethernet, switched LAN | `192.0.2.21` | `192.0.2.23` | Prometheus on the store node scrapes the collectors on both nodes and the SGLang metrics endpoint on the GPU node using their LAN addresses. |
+
+Set `NETWORK_INTERFACE` in each node’s local collector configuration to the interface on the **10 Gb/s direct link**. The collector measures traffic on that link, while Prometheus fetches those measurements using the **1 Gb/s LAN** addresses.
+
+## Software versions
+
+| Component | `gpu-node` | `store-node` |
+| --- | --- | --- |
+| Python | `3.12.16` (SGLang environment) | `3.12.14` (Mooncake environment) |
+| SGLang | `1.0.1.dev20261202+gd41c86fbca` | — |
+| Mooncake Transfer Engine | `mooncake-transfer-engine-cuda13==0.3.14` | `mooncake-transfer-engine-non-cuda==0.3.14` |
+| PyTorch | `2.14.1+cu130` (CUDA build `13.0`) | — |
+| NVIDIA driver | `595.112.07` | — |
+| CUDA compiler (`nvcc`) | CUDA Toolkit release `13.3`, compiler `V13.3.73`, build `cuda_13.3.r13.3/compiler.38244171_0` | — |
+| NVIDIA Container Toolkit CLI (`nvidia-ctk`) | `1.20.2`, commit `adbd28c39b60f8eb7e03115b5ac61e58703f0ce7` | — |
+
+The benchmark client ran MLCommons Endpoints on `gpu-node` at commit [`fcb4c51d40959ac118e77dfc2bf03699c5e9eaea`](https://github.com/mlcommons/endpoints/commit/fcb4c51d40959ac118e77dfc2bf03699c5e9eaea). Use that revision to reproduce the client side of the [benchmark workflow](../benchmarks/mlperf_endpoints.md).
+
+## Address and route checks
 
 Use the direct-link pair in the Mooncake launchers and peer firewall rules. On each host, run `ip route get <peer-direct-IP>` with the other host’s direct-link address. Check that `dev` names the 10 Gb interface and `src` matches the local direct-link address. [Mooncake setup guide](mooncake-setup.md#2-check-routing-and-open-mooncake-ports)
 
