@@ -23,9 +23,11 @@ For each configuration, the benchmark warms the cache, flushes SGLang’s GPU an
 
 SGLang runs on `gpu-node` across four NVIDIA GPUs. In this lab, the remote backend is defined as L3.5. It is configured as an alternative to local L3, so the comparison has three configurations. [Lab hardware, software versions, and network details](docs/hardware-setup.md)
 
-![SGLang writes KV pages to Mooncake over the direct 10 Gb/s link and reads them back during replay. Prometheus scrapes metrics over the switched 1 Gb/s LAN, and Grafana queries Prometheus.](docs/lab-architecture.svg)
+<a href="docs/lab-architecture.svg"><img src="docs/lab-architecture.svg" width="100%" alt="SGLang writes KV pages to Mooncake over the direct 10 Gb/s link and reads them back during replay. Prometheus scrapes metrics over the switched 1 Gb/s LAN, and Grafana queries Prometheus."></a>
 
-[![Two cyan-lit lab machines: a white tower on the lower shelf of a cart at left and a black tower on a table at right.](lab-pictures/both-nodes-readme.jpg)](lab-pictures/both-nodes.jpg)
+<p align="center">
+  <a href="lab-pictures/both-nodes.jpg"><img src="lab-pictures/both-nodes-readme.jpg" width="480" alt="Two cyan-lit lab machines: a white tower on the lower shelf of a cart at left and a black tower on a table at right."></a>
+</p>
 
 *The photo shows the nodes in reverse order from the diagram. The white `store-node` on the left has 512 GB of installed RAM. This benchmark allocated 32 GiB to Mooncake Store, leaving room for a larger KV-cache pool as workloads grow. The black `gpu-node` on the right runs SGLang across four RTX 5060 Ti 16 GB GPUs.*
 
