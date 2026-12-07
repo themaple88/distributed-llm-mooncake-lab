@@ -1,10 +1,16 @@
 # Distributed LLM KV-Cache Lab
 
+Before a language model can answer a question about a long document, it processes the tokens in the prompt. During this *prefill* step, it saves each token’s attention keys and values in a key-value (KV) cache. When a follow-up question involves the same document, the model can reuse cached entries for the prefix the two prompts share and return the first token of the new answer sooner.
+
+On a busy inference server, new requests can push an earlier document’s KV cache out of GPU and host memory before a user asks a follow-up question. This two-node lab tests whether retrieving that cache from Mooncake Store on a second machine is faster than processing the shared prompt again.
+
+In the recorded benchmark, SGLang recovered about 606,000 prompt tokens’ worth of KV cache from Mooncake Store over Ethernet. The replay window was 60 seconds, compared with 118 seconds using GPU and host memory alone.
+
 ## Experiment scope
 
-Mooncake Store is running as a remote KV-cache extension for SGLang in this two-node lab. The lab serves `gpt-oss-20b` and has completed a warmup, local cache flush, and replay for each configuration: L1/L2 only, L1/L2 with local SSD, and L1/L2 with remote Mooncake.
+SGLang serves `gpt-oss-20b` on one four-GPU host. The benchmark runs the same LooGLE prompts under three cache configurations. The baseline uses GPU memory and host DRAM. The second adds a file cache on the inference host’s NVMe SSD. The third uses Mooncake Store on the other host, reached over a direct 10 Gb/s Ethernet link.
 
-The core experiment asks whether SGLang can fetch a returning workload’s prompt-prefix KV cache from Mooncake on a separate host once those prefixes are gone from GPU memory and unavailable in local host DRAM. Reusing that KV cache avoids recomputing prefill for the recovered tokens. The benchmark flushes SGLang’s local cache before replay to create that condition and compares prefill reuse, time to first token (TTFT), and resource use across the three configurations.
+For each configuration, the benchmark warms the cache, flushes SGLang’s GPU and host-memory caches, then replays the prompts with the backing tier still available when configured. SGLang’s counters show how many prompt tokens each tier served and how many needed fresh prefill. The comparison also tracks time to first token (TTFT), replay duration, and resource use on both hosts. During Mooncake replay, traffic from the store node back to the GPU node provides a separate check on remote reads.
 
 ## Lab topology
 
@@ -16,6 +22,12 @@ The core experiment asks whether SGLang can fetch a returning workload’s promp
 | L3.5 | Mooncake Store DRAM on `store-node` | Remote HiCache extension over direct 10 Gb Ethernet |
 
 SGLang runs on `gpu-node` across four NVIDIA GPUs. In this lab, the remote backend is defined as L3.5. It is configured as an alternative to local L3, so the comparison has three configurations. [Lab hardware, software versions, and network details](docs/hardware-setup.md)
+
+![SGLang writes KV pages to Mooncake over the direct 10 Gb/s link and reads them back during replay. Prometheus scrapes metrics over the switched 1 Gb/s LAN, and Grafana queries Prometheus.](docs/lab-architecture.svg)
+
+[![Two cyan-lit lab machines: a white tower on the lower shelf of a cart at left and a black tower on a table at right.](lab-pictures/both-nodes-readme.jpg)](lab-pictures/both-nodes.jpg)
+
+*The photo shows the nodes in reverse order from the diagram. The white `store-node` on the left has 512 GB of installed RAM. This benchmark allocated 32 GiB to Mooncake Store, leaving room for a larger KV-cache pool as workloads grow. The black `gpu-node` on the right runs SGLang across four RTX 5060 Ti 16 GB GPUs.*
 
 ## Setting up the lab
 

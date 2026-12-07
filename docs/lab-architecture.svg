@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="738" viewBox="0 0 1200 738" role="img" aria-labelledby="title desc">
+  <title id="title">SGLang and Mooncake lab architecture</title>
+  <desc id="desc">On gpu-node, MLPerf Endpoints calls SGLang over loopback. HiCache uses GPU VRAM and host DRAM, with either local NVMe or remote Mooncake DRAM as an optional backing tier. On the direct 10 Gb/s link the Mooncake client contacts the master and sends KV pages to the provider during warmup. The provider returns pages during replay. On store-node, Prometheus scrapes both hosts and SGLang using switched LAN addresses, and Grafana queries Prometheus.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#475569"/></marker>
+    <marker id="kv" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#0b7568"/></marker>
+    <marker id="metrics" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#3c609d"/></marker>
+    <style>
+      text { font-family: 'Segoe UI', Arial, sans-serif; fill: #172e40; }
+      .host { fill: #f8fafc; stroke: #a8b8c6; }
+      .component { fill: #fff; stroke: #acbac6; }
+      .cache { fill: #e5f5f0; stroke: #65a89b; }
+      .monitor { fill: #ecf2fd; stroke: #8da8d2; }
+      .heading { font-size: 26px; font-weight: 700; }
+      .label { font-size: 18px; font-weight: 600; }
+      .detail { font-size: 15px; fill: #374f60; }
+      .net { font-size: 19px; font-weight: 700; }
+      .data-label { font-size: 16px; fill: #096459; font-weight: 600; }
+      .metric-label { font-size: 16px; fill: #34568b; }
+      .flow, .data, .scrape { fill: none; stroke-linejoin: round; }
+      .flow { stroke: #475569; stroke-width: 1.8; marker-end: url(#arrow); }
+      .data { stroke: #0b7568; stroke-width: 3; marker-end: url(#kv); }
+      .scrape { stroke: #3c609d; stroke-width: 2; stroke-dasharray: 6 4; marker-end: url(#metrics); }
+    </style>
+  </defs>
+  <rect width="1200" height="738" fill="#fff"/>
+  <rect class="host" x="12" y="12" width="396" height="714" rx="14"/>
+  <rect class="host" x="792" y="12" width="396" height="714" rx="14"/>
+  <text class="heading" x="32" y="52">gpu-node</text>
+  <text class="detail" x="32" y="77">Inference and local cache</text>
+  <text class="heading" x="812" y="52">store-node</text>
+  <text class="detail" x="812" y="77">Remote cache and monitoring</text>
+
+  <!-- Serving path and the two selectable backing tiers -->
+  <rect class="component" x="32" y="101" width="356" height="47" rx="7"/>
+  <text class="label" x="210" y="131" text-anchor="middle">MLPerf Endpoints · LooGLE client</text>
+  <path class="flow" d="M60 148V182"/>
+  <text class="detail" x="74" y="170">OpenAI API · 127.0.0.1:30000</text>
+  <rect class="component" x="32" y="184" width="356" height="66" rx="7"/>
+  <text class="label" x="48" y="212">SGLang · gpt-oss-20b</text>
+  <text class="detail" x="48" y="235">4 × RTX 5060 Ti 16 GB · tensor parallelism 4</text>
+  <path class="flow" d="M116 250V278"/>
+  <rect class="cache" x="32" y="280" width="152" height="62" rx="7"/>
+  <rect class="cache" x="222" y="280" width="166" height="62" rx="7"/>
+  <text class="label" x="46" y="307">L1 · GPU VRAM</text>
+  <text class="detail" x="46" y="329">Device KV cache</text>
+  <text class="label" x="236" y="307">L2 · Host DRAM</text>
+  <text class="detail" x="236" y="329">HiCache host tier</text>
+  <path class="flow" marker-start="url(#arrow)" d="M188 312H218"/>
+  <path class="flow" d="M305 342V361H110V395"/>
+  <path class="flow" d="M305 342V395"/>
+  <rect class="component" x="32" y="398" width="156" height="80" rx="7"/>
+  <text class="label" x="46" y="430">L3 · Local NVMe</text>
+  <text class="detail" x="46" y="455">File backend</text>
+  <text class="detail" x="201" y="445" text-anchor="middle">or</text>
+  <rect class="cache" x="214" y="398" width="174" height="80" rx="7"/>
+  <text class="label" x="228" y="430">Mooncake client</text>
+  <text class="detail" x="228" y="455">HiCache backend</text>
+
+  <!-- Mooncake control and data paths -->
+  <text class="net" x="600" y="125" text-anchor="middle">10 Gb/s direct Ethernet</text>
+  <text class="detail" x="600" y="151" text-anchor="middle">10.0.2.11 ↔ 10.0.2.12</text>
+  <rect class="component" x="812" y="184" width="356" height="73" rx="7"/>
+  <text class="label" x="828" y="214">Mooncake master</text>
+  <text class="detail" x="828" y="239">RPC :50051 · HTTP :8080/metadata</text>
+  <path class="flow" d="M370 398V377H437V221H809"/>
+  <text class="detail" x="609" y="209" text-anchor="middle">RPC and metadata lookup</text>
+  <path class="flow" d="M990 398V260"/>
+  <text class="detail" x="1004" y="326">Registers DRAM</text>
+  <text class="detail" x="1004" y="347">segment</text>
+  <rect class="cache" x="812" y="398" width="356" height="80" rx="7"/>
+  <text class="label" x="828" y="430">L3.5 · Mooncake Store provider</text>
+  <text class="detail" x="828" y="455">32 GiB registered host DRAM</text>
+  <path class="data" d="M388 417H808"/>
+  <text class="data-label" x="600" y="407" text-anchor="middle">Warmup · write KV pages</text>
+  <path class="data" d="M812 460H392"/>
+  <text class="data-label" x="600" y="451" text-anchor="middle">Replay · read KV pages</text>
+  <text class="detail" x="600" y="484" text-anchor="middle">Transfer Engine · TCP 16000–16031</text>
+
+  <!-- Monitoring arrows point from the querying service to its target -->
+  <path d="M13 507H1187" stroke="#b8c6d1"/>
+  <text class="net" x="600" y="551" text-anchor="middle">1 Gb/s switched LAN</text>
+  <rect class="monitor" x="32" y="570" width="356" height="126" rx="7"/>
+  <text class="label" x="48" y="599">GPU-node scrape targets</text>
+  <text class="detail" x="48" y="624">SGLang :30000/metrics</text>
+  <text class="detail" x="48" y="650">CPU, DRAM, network, disk :9101–9104</text>
+  <text class="detail" x="48" y="676">GPU collector :9105</text>
+  <rect class="monitor" x="812" y="523" width="356" height="52" rx="7"/>
+  <text class="label" x="828" y="545">Store-node collectors</text>
+  <text class="detail" x="828" y="566">CPU, DRAM, network, disk :9101–9104</text>
+  <rect class="monitor" x="812" y="604" width="356" height="44" rx="7"/>
+  <text class="label" x="828" y="632">Prometheus :9090</text>
+  <path class="scrape" d="M812 626H392"/>
+  <text class="metric-label" x="600" y="613" text-anchor="middle">Scrapes every second</text>
+  <path class="scrape" d="M840 604V578"/>
+  <text class="metric-label" x="853" y="595">Scrapes</text>
+  <rect class="monitor" x="812" y="677" width="356" height="38" rx="7"/>
+  <text class="label" x="828" y="702">Grafana :3000 · benchmark dashboard</text>
+  <path class="scrape" d="M840 677V651"/>
+  <text class="metric-label" x="853" y="669">Queries over the Compose network</text>
+</svg>

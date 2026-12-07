@@ -2,6 +2,10 @@
 
 ## Hardware and network
 
+| `gpu-node` · SGLang inference | `store-node` · Mooncake Store |
+| --- | --- |
+| [![Angled view through the black GPU tower’s side panel, showing the GeForce cards and liquid cooler.](../lab-pictures/gpu-node-preview.jpg)](../lab-pictures/gpu-node-pic2.jpg) | [![Side view of the white store tower, showing the air cooler and Intel Arc cards.](../lab-pictures/store-node-preview.jpg)](../lab-pictures/mooncake-node-pic1.jpg) |
+
 The hostnames and IPv4 addresses below are examples. On each Ubuntu host, run `ip -br -4 addr show` and record the interface and IPv4 address for each link. Use the address without its CIDR suffix (such as `/24`) in the launchers and URLs.
 
 | Component | Setup 1 — `gpu-node` | Setup 2 — `store-node` |
